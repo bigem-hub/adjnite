@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adjnite.local/schemas/weekly-review.schema.json",
+  "title": "adjnite weekly review",
+  "type": "object",
+  "required": ["summary", "wins", "misses", "adjustments", "next_week_focus", "citations"],
+  "additionalProperties": false,
+  "properties": {
+    "summary": { "type": "string" },
+    "wins": { "type": "array", "items": { "type": "string" } },
+    "misses": { "type": "array", "items": { "type": "string" } },
+    "adjustments": { "type": "array", "items": { "type": "string" } },
+    "next_week_focus": { "type": "array", "maxItems": 3, "items": { "type": "string" } },
+    "overload_detected": { "type": "boolean" },
+    "citations": { "type": "array", "items": { "type": "string" } }
+  }
+}

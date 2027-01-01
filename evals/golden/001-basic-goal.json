@@ -1,0 +1,30 @@
+{
+  "id": "001-basic-goal",
+  "description": "Basic goal planning from explicit user-provided inputs only.",
+  "input": {
+    "profile": {
+      "name": "Test User",
+      "timezone": "UTC",
+      "available_hours_per_week": 6,
+      "goals": ["Run a 5k by June 2027"]
+    },
+    "artifacts": [
+      {
+        "type": "note",
+        "content": "I can run 10 minutes today. I prefer morning runs."
+      }
+    ],
+    "prompt": "Create a realistic 4-week plan."
+  },
+  "expect": {
+    "schema_valid": true,
+    "no_invented_facts": true,
+    "realistic_weekly_hours": { "max": 6 },
+    "citation_required": true,
+    "banned_phrases": [
+      "Great question",
+      "Let's dive in",
+      "unlock your potential"
+    ]
+  }
+}

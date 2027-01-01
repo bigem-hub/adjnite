@@ -1,0 +1,132 @@
+/* adjnite design tokens — generated from packages/tokens/tokens.json. Do not edit by hand. */
+:root {
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino', serif;
+  --font-body: 'DM Sans', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --space-10: 128px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+  --shadow-card: 0 2px 8px rgba(30,27,25,0.06), 0 12px 28px rgba(30,27,25,0.04);
+  --shadow-lift: 0 8px 24px rgba(30,27,25,0.10), 0 2px 6px rgba(30,27,25,0.04);
+  --shadow-focus: 0 0 0 3px rgba(217,92,59,0.20);
+  --motion-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-decelerate: cubic-bezier(0.2, 0, 0, 1);
+  --motion-duration-fast: 180ms;
+  --motion-duration-med: 400ms;
+  --motion-duration-slow: 700ms;
+  --layout-max-width: 1200px;
+  --layout-reading-width: 1120px;
+  --layout-measure: 72ch;
+  --layout-gutter: 24px;
+  --layout-gutter-mobile: 16px;
+  --type-hero-size: clamp(2.75rem, 6vw, 4.5rem);
+  --type-hero-line: 1.02;
+  --type-hero-tracking: -0.03em;
+  --type-hero-weight: 600;
+  --type-h1-size: clamp(2.25rem, 4.8vw, 3.5rem);
+  --type-h1-line: 1.06;
+  --type-h1-tracking: -0.02em;
+  --type-h1-weight: 600;
+  --type-h2-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  --type-h2-line: 1.12;
+  --type-h2-tracking: -0.015em;
+  --type-h2-weight: 600;
+  --type-h3-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  --type-h3-line: 1.2;
+  --type-h3-tracking: -0.01em;
+  --type-h3-weight: 600;
+  --type-body-l-size: 1.125rem;
+  --type-body-l-line: 1.7;
+  --type-body-l-tracking: 0;
+  --type-body-l-weight: 400;
+  --type-body-size: 1rem;
+  --type-body-line: 1.7;
+  --type-body-tracking: 0;
+  --type-body-weight: 400;
+  --type-small-size: 0.875rem;
+  --type-small-line: 1.6;
+  --type-small-tracking: 0;
+  --type-small-weight: 400;
+  --type-label-size: 0.8125rem;
+  --type-label-line: 1.4;
+  --type-label-tracking: 0.01em;
+  --type-label-weight: 500;
+}
+
+:root {
+  color-scheme: light;
+  --color-bg: #FBF8F3;
+  --color-bg-subtle: #F3EEE7;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F6F1EA;
+  --color-ink: #1E1B19;
+  --color-ink-muted: #5C5651;
+  --color-ink-faint: #7A746E;
+  --color-border: #E6E0D8;
+  --color-border-strong: #D2C9BE;
+  --color-accent: #D95C3B;
+  --color-accent-hover: #C84F2F;
+  --color-accent-ink: #FFFFFF;
+  --color-accent-soft: #FBEAE5;
+  --color-success: #3F7A5C;
+  --color-warn: #C98A2A;
+  --color-danger: #C84B4B;
+  --color-focus: #1E1B19;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #171514;
+  --color-bg-subtle: #1D1A18;
+  --color-surface: #23201E;
+  --color-surface-alt: #2A2624;
+  --color-ink: #F3EEE8;
+  --color-ink-muted: #C9C2BA;
+  --color-ink-faint: #9A948D;
+  --color-border: #3A3532;
+  --color-border-strong: #4A4440;
+  --color-accent: #E56D4E;
+  --color-accent-hover: #EF7C60;
+  --color-accent-ink: #1A1412;
+  --color-accent-soft: #3A2520;
+  --color-success: #7CB08F;
+  --color-warn: #E3B46A;
+  --color-danger: #E07A73;
+  --color-focus: #F3EEE8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: #171514;
+    --color-bg-subtle: #1D1A18;
+    --color-surface: #23201E;
+    --color-surface-alt: #2A2624;
+    --color-ink: #F3EEE8;
+    --color-ink-muted: #C9C2BA;
+    --color-ink-faint: #9A948D;
+    --color-border: #3A3532;
+    --color-border-strong: #4A4440;
+    --color-accent: #E56D4E;
+    --color-accent-hover: #EF7C60;
+    --color-accent-ink: #1A1412;
+    --color-accent-soft: #3A2520;
+    --color-success: #7CB08F;
+    --color-warn: #E3B46A;
+    --color-danger: #E07A73;
+    --color-focus: #F3EEE8;
+    color-scheme: dark;
+  }
+}

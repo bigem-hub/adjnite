@@ -1,0 +1,1222 @@
+openapi: 3.1.0
+info:
+  title: adjnite api
+  version: 0.1.0
+  description: |
+    adjnite personal goal engine API (Phase 0 contract).
+    - Base URL: /v1
+    - Auth: Bearer access token; web refresh uses HttpOnly cookie.
+    - Errors: application/problem+json (RFC 9457 shape).
+    - Mutating endpoints accept Idempotency-Key.
+servers:
+  - url: /v1
+security:
+  - bearerAuth: []
+tags:
+  - name: health
+  - name: auth
+  - name: profiles
+  - name: goals
+  - name: planning
+  - name: reviews
+  - name: journal
+  - name: checkins
+  - name: ingestion
+  - name: ask
+  - name: briefings
+  - name: sync
+  - name: usage
+  - name: privacy
+  - name: jobs
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: Liveness check
+      security: []
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthStatus' }
+  /ready:
+    get:
+      tags: [health]
+      summary: Readiness check
+      security: []
+      responses:
+        '200':
+          description: ready
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthStatus' }
+        '503':
+          description: not ready
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: Register with email
+      security: []
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Login with email/passwordless credential
+      security: []
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Rotate refresh token and issue access token
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Logout current session
+      responses:
+        '204': { description: logged out }
+  /auth/logout-all:
+    post:
+      tags: [auth]
+      summary: Logout all sessions/devices
+      responses:
+        '204': { description: revoked }
+  /auth/devices:
+    get:
+      tags: [auth]
+      summary: List devices/sessions
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceList' }
+  /auth/devices/{device_id}:
+    delete:
+      tags: [auth]
+      summary: Revoke a device/session
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: revoked }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /auth/google/start:
+    post:
+      tags: [auth]
+      summary: Start Google OAuth flow
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthStartRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthStartResponse' }
+  /auth/google/callback:
+    post:
+      tags: [auth]
+      summary: Complete Google OAuth flow
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthCallbackRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+  /auth/passkeys/register/options:
+    post:
+      tags: [auth]
+      summary: Get WebAuthn registration options
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasskeyOptions' }
+  /auth/passkeys/register/verify:
+    post:
+      tags: [auth]
+      summary: Verify WebAuthn registration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasskeyVerifyRequest' }
+      responses:
+        '201':
+          description: registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasskeyCredential' }
+  /auth/passkeys/login/options:
+    post:
+      tags: [auth]
+      summary: Get WebAuthn login options
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasskeyLoginOptionsRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasskeyOptions' }
+  /auth/passkeys/login/verify:
+    post:
+      tags: [auth]
+      summary: Verify WebAuthn login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasskeyVerifyRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+
+  /me:
+    get:
+      tags: [profiles]
+      summary: Get current user profile
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+    patch:
+      tags: [profiles]
+      summary: Update current profile/settings
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfilePatch' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /life-areas:
+    get:
+      tags: [profiles]
+      summary: List life areas
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LifeAreaList' }
+    post:
+      tags: [profiles]
+      summary: Create life area
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LifeAreaCreate' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LifeArea' }
+
+  /goals:
+    get:
+      tags: [goals]
+      summary: List goals
+      parameters:
+        - { name: horizon, in: query, schema: { type: string, enum: [year, quarter, week] } }
+        - { name: parent_id, in: query, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalList' }
+    post:
+      tags: [goals]
+      summary: Create goal
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalCreate' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+  /goals/{goal_id}:
+    get:
+      tags: [goals]
+      summary: Get goal
+      parameters: [{ $ref: '#/components/parameters/GoalId' }]
+      responses:
+        '200':
+          description: ok
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [goals]
+      summary: Update goal
+      parameters:
+        - { $ref: '#/components/parameters/GoalId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalPatch' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Goal' }
+    delete:
+      tags: [goals]
+      summary: Delete goal (tombstone)
+      parameters: [{ $ref: '#/components/parameters/GoalId' }]
+      responses:
+        '204': { description: deleted }
+  /goals/generate:
+    post:
+      tags: [goals]
+      summary: Generate goal plan from user data
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalGenerateRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /plans/today:
+    get:
+      tags: [planning]
+      summary: Get Today (max 3 priorities)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayPlan' }
+  /plans/replan:
+    post:
+      tags: [planning]
+      summary: Trigger replan
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplanRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+
+  /journal:
+    get:
+      tags: [journal]
+      summary: List journal entries
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalList' }
+    post:
+      tags: [journal]
+      summary: Create journal entry
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalCreate' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+  /journal/{entry_id}:
+    patch:
+      tags: [journal]
+      summary: Update journal entry
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalPatch' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JournalEntry' }
+    delete:
+      tags: [journal]
+      summary: Delete journal entry
+      parameters:
+        - { name: entry_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: deleted }
+
+  /checkins:
+    post:
+      tags: [checkins]
+      summary: Create check-in
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckinCreate' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checkin' }
+  /checkins/voice:
+    post:
+      tags: [checkins]
+      summary: Voice check-in (audio upload -> transcript -> coach feedback)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio: { type: string, format: binary }
+                goal_id: { type: string, format: uuid }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+
+  /ingestions/uploads:
+    post:
+      tags: [ingestion]
+      summary: Upload a source file
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, kind]
+              properties:
+                file: { type: string, format: binary }
+                kind: { type: string, enum: [note, journal, habit_csv, habit_json, calendar_ics, upload_text, upload_pdf, upload_docx, upload_image_ocr, other] }
+                title: { type: string }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+  /sources:
+    get:
+      tags: [ingestion]
+      summary: List sources
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceList' }
+  /sources/{source_id}:
+    get:
+      tags: [ingestion]
+      summary: Get source status
+      parameters:
+        - { name: source_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+
+  /ask:
+    post:
+      tags: [ask]
+      summary: Ask a grounded question (SSE stream)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AskRequest' }
+      responses:
+        '200':
+          description: SSE stream of answer tokens and final cited answer
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  Server-Sent Events (text/event-stream). Each event is `event: <name>` + `data: <json>`.
+                  Events:
+                    - meta: {"request_id","conversation_id","model","prompt_version"} (first event)
+                    - token: {"delta":"..."} (0..n)
+                    - citation: {"citation": <ask-answer citation object>} (0..n)
+                    - final: full JSON matching schemas/ask-answer.schema.json (exactly once on success)
+                    - error: RFC9457 Problem JSON (terminal on failure)
+                    - done: {} (terminal)
+                  Client handling: render token deltas incrementally; treat `final` as authoritative; close on done/error.
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /briefings/weekly:
+    post:
+      tags: [briefings]
+      summary: Generate weekly briefing (script + transcript + optional audio job)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BriefingRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+  /recaps/monthly:
+    post:
+      tags: [briefings]
+      summary: Generate monthly recap (narrated slide script)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecapRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+
+  /jobs/{job_id}:
+    get:
+      tags: [jobs]
+      summary: Get job status
+      parameters:
+        - { name: job_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+  /jobs/{job_id}/events:
+    get:
+      tags: [jobs]
+      summary: Stream job status events (SSE)
+      parameters:
+        - { name: job_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: |
+                  Server-Sent Events. Each event is `event: <name>` + `data: <json>`.
+                  Events:
+                    - status: {"job_id","type","status","progress":0-100,"updated_at"} (first + on transitions)
+                    - progress: {"job_id","progress":0-100,"message"?} (optional)
+                    - result: {"job_id","status":"succeeded","result":<object>} (terminal success)
+                    - error: RFC9457 Problem JSON (terminal failure)
+                    - done: {} (terminal)
+                  `status` values: queued|running|succeeded|failed|dead_letter.
+
+  /sync/pull:
+    get:
+      tags: [sync]
+      summary: Pull change log since cursor
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPullResponse' }
+        '410':
+          description: cursor expired; client must full re-pull then replay local changes
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /sync/push:
+    post:
+      tags: [sync]
+      summary: Push batched mutations with optimistic concurrency
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncPushRequest' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPushResponse' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /usage:
+    get:
+      tags: [usage]
+      summary: Get current plan and usage meters
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UsageSummary' }
+
+  /privacy/export:
+    post:
+      tags: [privacy]
+      summary: Request data export (JSON/PDF)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+  /privacy/delete:
+    post:
+      tags: [privacy]
+      summary: Request verified full account deletion
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobAccepted' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, maxLength: 128 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      schema: { type: string }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    GoalId:
+      name: goal_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflict
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionFailed:
+      description: ETag mismatch
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: Rate limited
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        request_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+              code: { type: string }
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, degraded, down] }
+        checks:
+          type: object
+          additionalProperties: { type: string }
+        time: { type: string, format: date-time }
+    RegisterRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+        display_name: { type: string }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+    LoginRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+    RefreshRequest:
+      type: object
+      properties:
+        refresh_token: { type: string, description: "Used by native clients; web uses HttpOnly cookie." }
+    AuthSession:
+      type: object
+      required: [access_token, token_type, expires_in, user]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer }
+        refresh_token: { type: string, nullable: true, description: "Returned to native clients; omitted on web cookie flow." }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      required: [id, email, plan]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        display_name: { type: string, nullable: true }
+        plan: { type: string, enum: [free, pro] }
+    DeviceInfo:
+      type: object
+      properties:
+        device_name: { type: string }
+        platform: { type: string, enum: [web, android, ios, other] }
+    Device:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        device_name: { type: string }
+        platform: { type: string }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+    DeviceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Device' }
+    OAuthStartRequest:
+      type: object
+      required: [redirect_uri]
+      properties:
+        redirect_uri: { type: string, format: uri }
+        state: { type: string }
+    OAuthStartResponse:
+      type: object
+      properties:
+        authorization_url: { type: string, format: uri }
+        state: { type: string }
+    OAuthCallbackRequest:
+      type: object
+      required: [code, state]
+      properties:
+        code: { type: string }
+        state: { type: string }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+    PasskeyOptions:
+      type: object
+      additionalProperties: true
+      description: WebAuthn options object (challenge, rp, user, allowCredentials/etc.)
+    PasskeyLoginOptionsRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    PasskeyVerifyRequest:
+      type: object
+      required: [credential]
+      properties:
+        credential: { type: object, additionalProperties: true }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+    PasskeyCredential:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    Profile:
+      type: object
+      properties:
+        user_id: { type: string, format: uuid }
+        timezone: { type: string }
+        locale: { type: string }
+        ai_context_exclude_journal: { type: boolean }
+        coach_tone: { type: string }
+        onboarding_completed_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    ProfilePatch:
+      type: object
+      properties:
+        timezone: { type: string }
+        locale: { type: string }
+        ai_context_exclude_journal: { type: boolean }
+        coach_tone: { type: string }
+        onboarding_completed_at: { type: string, format: date-time, nullable: true }
+    LifeAreaCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        priority: { type: integer }
+    LifeArea:
+      allOf:
+        - $ref: '#/components/schemas/LifeAreaCreate'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer }
+    LifeAreaList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LifeArea' }
+    GoalCreate:
+      type: object
+      required: [horizon, title]
+      properties:
+        parent_id: { type: string, format: uuid, nullable: true }
+        life_area_id: { type: string, format: uuid, nullable: true }
+        horizon: { type: string, enum: [year, quarter, week] }
+        title: { type: string }
+        description: { type: string }
+        why_this_fits_you: { type: string }
+        success_metric: { type: string }
+        target_value: { type: number }
+        target_unit: { type: string }
+        difficulty: { type: integer, minimum: 1, maximum: 5 }
+        weekly_time_cost_minutes: { type: integer, minimum: 0 }
+        status: { type: string, enum: [draft, active, paused, done, archived] }
+        start_date: { type: string, format: date }
+        due_date: { type: string, format: date }
+    GoalPatch:
+      allOf: [{ $ref: '#/components/schemas/GoalCreate' }]
+    Goal:
+      allOf:
+        - $ref: '#/components/schemas/GoalCreate'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            user_id: { type: string, format: uuid }
+            version: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    GoalList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Goal' }
+        next_cursor: { type: string, nullable: true }
+    GoalGenerateRequest:
+      type: object
+      properties:
+        horizon: { type: string, enum: [year, quarter, week], default: year }
+        focus_life_area_ids:
+          type: array
+          items: { type: string, format: uuid }
+        notes: { type: string }
+    TodayPlan:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        priorities:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/Task' }
+    ReplanRequest:
+      type: object
+      properties:
+        reason: { type: string }
+    JournalCreate:
+      type: object
+      required: [entry_date, body]
+      properties:
+        entry_date: { type: string, format: date }
+        title: { type: string }
+        body: { type: string }
+        mood: { type: integer, minimum: 1, maximum: 5 }
+        tags:
+          type: array
+          items: { type: string }
+        exclude_from_ai: { type: boolean }
+    JournalPatch:
+      allOf: [{ $ref: '#/components/schemas/JournalCreate' }]
+    JournalEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        entry_date: { type: string, format: date }
+        title: { type: string, nullable: true }
+        body: { type: string }
+        mood: { type: integer, nullable: true }
+        tags:
+          type: array
+          items: { type: string }
+        exclude_from_ai: { type: boolean }
+        version: { type: integer }
+    JournalList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/JournalEntry' }
+        next_cursor: { type: string, nullable: true }
+    CheckinCreate:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [reflection, progress, voice] }
+        goal_id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        prompt: { type: string }
+        response_text: { type: string }
+        mood: { type: integer, minimum: 1, maximum: 5 }
+        energy: { type: integer, minimum: 1, maximum: 5 }
+    Checkin:
+      allOf:
+        - $ref: '#/components/schemas/CheckinCreate'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            version: { type: integer }
+            created_at: { type: string, format: date-time }
+    Source:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        status: { type: string }
+        title: { type: string, nullable: true }
+        original_filename: { type: string, nullable: true }
+        content_type: { type: string, nullable: true }
+        size_bytes: { type: integer, nullable: true }
+        exclude_from_ai: { type: boolean }
+        error_message: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        version: { type: integer }
+    SourceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Source' }
+        next_cursor: { type: string, nullable: true }
+    AskRequest:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1 }
+        conversation_id: { type: string, format: uuid, nullable: true }
+        include_journal: { type: boolean, default: true }
+    BriefingRequest:
+      type: object
+      properties:
+        week_start: { type: string, format: date }
+        generate_audio: { type: boolean, default: true }
+    RecapRequest:
+      type: object
+      properties:
+        month: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+    JobAccepted:
+      type: object
+      required: [job_id, status]
+      properties:
+        job_id: { type: string, format: uuid }
+        status: { type: string }
+    Job:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string }
+        status: { type: string }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        result: { type: object, additionalProperties: true, nullable: true }
+        error: { $ref: '#/components/schemas/Problem' }
+    Task:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        goal_id: { type: string, format: uuid, nullable: true }
+        title: { type: string }
+        status: { type: string }
+        due_at: { type: string, format: date-time, nullable: true }
+        estimated_minutes: { type: integer, nullable: true }
+        is_today_priority: { type: boolean }
+        priority_rank: { type: integer, nullable: true }
+        version: { type: integer }
+    SyncPullResponse:
+      type: object
+      required: [changes, next_cursor]
+      properties:
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/SyncChange' }
+        next_cursor: { type: string, nullable: true, description: "Opaque cursor for next page; null when exhausted." }
+    SyncChange:
+      type: object
+      required: [change_id, entity_type, entity_id, op, entity_version, changed_at]
+      properties:
+        change_id: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid }
+        op: { type: string, enum: [upsert, delete] }
+        entity_version: { type: integer }
+        changed_at: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true, nullable: true }
+    SyncPushRequest:
+      type: object
+      required: [device_id, changes]
+      properties:
+        device_id: { type: string, format: uuid }
+        last_pulled_cursor:
+          type: string
+          nullable: true
+          description: "Optional diagnostic cursor from last successful pull; server may use for staleness checks."
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/SyncMutation' }
+    SyncMutation:
+      type: object
+      required: [entity_type, entity_id, op, base_version, payload]
+      properties:
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid }
+        op: { type: string, enum: [upsert, delete] }
+        base_version: { type: integer }
+        payload: { type: object, additionalProperties: true }
+    SyncPushResponse:
+      type: object
+      required: [applied, conflicts]
+      properties:
+        applied:
+          type: array
+          items: { $ref: '#/components/schemas/SyncApplied' }
+        conflicts:
+          type: array
+          items: { $ref: '#/components/schemas/SyncConflict' }
+        server_cursor:
+          type: string
+          nullable: true
+          description: "Latest server cursor after applying accepted mutations; client may store it."
+    SyncApplied:
+      type: object
+      required: [entity_type, entity_id, new_version, changed_at]
+      properties:
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid }
+        new_version: { type: integer }
+        changed_at: { type: string, format: date-time, description: "Server timestamp for the applied change." }
+        change_id: { type: string, description: "Server-issued change-log id for the applied mutation." }
+    SyncConflict:
+      type: object
+      required: [entity_type, entity_id, base_version, server_version, reason]
+      properties:
+        entity_type: { type: string }
+        entity_id: { type: string, format: uuid }
+        base_version: { type: integer }
+        server_version: { type: integer }
+        server_payload: { type: object, additionalProperties: true, nullable: true }
+        reason:
+          type: string
+          enum: [version_mismatch, deleted, validation]
+          description: "version_mismatch=stale base_version; deleted=server tombstoned; validation=payload invalid."
+
+    UsageSummary:
+      type: object
+      properties:
+        plan: { type: string, enum: [free, pro] }
+        period_start: { type: string, format: date }
+        period_end: { type: string, format: date }
+        meters:
+          type: array
+          items:
+            type: object
+            properties:
+              metric: { type: string }
+              value: { type: integer }
+              limit_value: { type: integer, nullable: true }
+    ExportRequest:
+      type: object
+      properties:
+        format: { type: string, enum: [json, pdf, both], default: both }
+    DeleteRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm: { type: boolean }
+        reason: { type: string }

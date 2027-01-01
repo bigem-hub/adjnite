@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">adjnite icon</title>
+  <desc id="desc">Rounded square icon with a lowercase a and the adjnite nudge dot, dark variant.</desc>
+  <defs>
+    <clipPath id="r"><rect x="16" y="16" width="224" height="224" rx="56"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <rect x="16" y="16" width="224" height="224" rx="56" fill="#23201E"/>
+    <rect x="16" y="16" width="224" height="224" rx="56" fill="none" stroke="#3A3532"/>
+    <path d="M152 86c-10-12-24-18-42-18-30 0-54 24-54 58s24 58 54 58c18 0 32-6 42-18v14h18V72h-18v14Zm-38 82c-22 0-38-18-38-42s16-42 38-42 38 18 38 42-16 42-38 42Z" fill="#F3EEE8"/>
+    <rect x="168" y="52" width="28" height="28" rx="8" fill="#E56D4E" transform="rotate(8 182 66)"/>
+  </g>
+</svg>

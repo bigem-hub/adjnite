@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adjnite.local/schemas/goal-plan.schema.json",
+  "title": "adjnite goal plan",
+  "type": "object",
+  "required": ["year_themes", "quarters", "weeks", "overload_warnings", "assumptions"],
+  "additionalProperties": false,
+  "properties": {
+    "year_themes": {
+      "type": "array", "minItems": 3, "maxItems": 5,
+      "items": { "$ref": "#/$defs/goal" }
+    },
+    "quarters": { "type": "array", "items": { "$ref": "#/$defs/goal" } },
+    "weeks": { "type": "array", "items": { "$ref": "#/$defs/weeklyAction" } },
+    "overload_warnings": { "type": "array", "items": { "type": "string" } },
+    "assumptions": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "goal": {
+      "type": "object",
+      "required": ["title", "horizon", "why_this_fits_you", "success_metric", "difficulty", "weekly_time_cost_minutes", "milestones", "evidence_refs"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "horizon": { "type": "string", "enum": ["year", "quarter", "week"] },
+        "life_area": { "type": ["string", "null"] },
+        "why_this_fits_you": { "type": "string" },
+        "success_metric": { "type": "string" },
+        "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "weekly_time_cost_minutes": { "type": "integer", "minimum": 0 },
+        "milestones": { "type": "array", "items": { "type": "string" } },
+        "evidence_refs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "weeklyAction": {
+      "type": "object",
+      "required": ["title", "goal_title", "why_this_fits_you", "estimated_minutes", "evidence_refs"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string" },
+        "goal_title": { "type": "string" },
+        "why_this_fits_you": { "type": "string" },
+        "estimated_minutes": { "type": "integer", "minimum": 0 },
+        "evidence_refs": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

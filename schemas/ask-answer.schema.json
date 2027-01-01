@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adjnite.local/schemas/ask-answer.schema.json",
+  "title": "adjnite ask answer",
+  "type": "object",
+  "required": ["answer", "citations", "confidence", "grounded", "follow_ups"],
+  "additionalProperties": false,
+  "properties": {
+    "answer": { "type": "string", "minLength": 1 },
+    "grounded": { "type": "boolean" },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low", "none"] },
+    "not_enough_data": { "type": "boolean", "default": false },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "source_id", "source_kind", "excerpt"],
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string" },
+          "source_id": { "type": "string", "format": "uuid" },
+          "chunk_id": { "type": ["string", "null"], "format": "uuid" },
+          "entry_id": { "type": ["string", "null"], "format": "uuid" },
+          "checkin_id": { "type": ["string", "null"], "format": "uuid" },
+          "source_kind": { "type": "string" },
+          "title": { "type": ["string", "null"] },
+          "date": { "type": ["string", "null"] },
+          "excerpt": { "type": "string" },
+          "start_offset": { "type": ["integer", "null"] },
+          "end_offset": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "follow_ups": { "type": "array", "maxItems": 3, "items": { "type": "string" } }
+  }
+}

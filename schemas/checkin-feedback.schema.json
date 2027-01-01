@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adjnite.local/schemas/checkin-feedback.schema.json",
+  "title": "adjnite check-in feedback",
+  "type": "object",
+  "required": ["reflection", "next_step", "pressure_adjustment", "supportive", "citations"],
+  "additionalProperties": false,
+  "properties": {
+    "reflection": { "type": "string" },
+    "next_step": { "type": "string" },
+    "pressure_adjustment": { "type": "string", "enum": ["ease_up", "keep_steady", "stretch"] },
+    "supportive": { "type": "boolean" },
+    "distress_detected": { "type": "boolean", "default": false },
+    "safety_message": { "type": ["string", "null"] },
+    "citations": { "type": "array", "items": { "type": "string" } }
+  }
+}

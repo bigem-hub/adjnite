@@ -1,0 +1,11 @@
+{
+  "name": "@adjnite/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "adjnite design tokens (source of truth). Exports CSS + Android.",
+  "files": ["tokens.json", "build"],
+  "scripts": {
+    "build": "node build/build.mjs"
+  }
+}

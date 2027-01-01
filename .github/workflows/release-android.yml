@@ -1,0 +1,57 @@
+name: adjnite-android-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-release-apk:
+    name: build signed release apk (skeleton)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Android project
+        id: detect
+        run: |
+          if [ -f apps/android/gradlew ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v4
+        if: steps.detect.outputs.present == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.detect.outputs.present == 'true'
+      - name: Decode keystore
+        if: steps.detect.outputs.present == 'true'
+        env:
+          ADJNITE_ANDROID_KEYSTORE_BASE64: ${{ secrets.ADJNITE_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ADJNITE_ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Missing ADJNITE_ANDROID_KEYSTORE_BASE64 secret; cannot sign release."
+            exit 1
+          fi
+          echo "$ADJNITE_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/adjnite-release.keystore"
+      - name: Build release APK
+        if: steps.detect.outputs.present == 'true'
+        working-directory: apps/android
+        env:
+          ADJNITE_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/adjnite-release.keystore
+          ADJNITE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ADJNITE_ANDROID_KEYSTORE_PASSWORD }}
+          ADJNITE_ANDROID_KEY_ALIAS: ${{ secrets.ADJNITE_ANDROID_KEY_ALIAS }}
+          ADJNITE_ANDROID_KEY_PASSWORD: ${{ secrets.ADJNITE_ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+      - name: Upload APK artifact
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: adjnite-android-release
+          path: apps/android/**/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+      - name: Skip (Android project not present)
+        if: steps.detect.outputs.present != 'true'
+        run: echo "No Android Gradle project yet; release workflow activates when Pane 3 delivers apps/android."

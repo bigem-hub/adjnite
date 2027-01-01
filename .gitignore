@@ -1,0 +1,29 @@
+# adjnite
+.env
+.env.*
+!.env.example
+target/
+.DS_Store
+*.log
+node_modules/
+dist/
+.tmp/
+.vscode/
+.idea/
+*.local
+coverage/
+
+# Android / local machine
+apps/android/local.properties
+apps/android/.gradle/
+apps/android/build/
+apps/android/app/build/
+apps/android/.idea/
+*.iml
+
+# Rust build
+**/target/
+
+# Web
+apps/web/.next/
+apps/web/out/

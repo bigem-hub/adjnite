@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adjnite.local/schemas/briefing-script.schema.json",
+  "title": "adjnite weekly briefing script",
+  "type": "object",
+  "required": ["week_start", "title", "speakers", "segments", "transcript"],
+  "additionalProperties": false,
+  "properties": {
+    "week_start": { "type": "string", "format": "date" },
+    "title": { "type": "string" },
+    "speakers": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": { "type": "object", "required": ["id", "role"], "properties": { "id": { "type": "string" }, "role": { "type": "string" } }, "additionalProperties": false }
+    },
+    "segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["speaker_id", "text", "citations"],
+        "additionalProperties": false,
+        "properties": {
+          "speaker_id": { "type": "string" },
+          "text": { "type": "string" },
+          "citations": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "transcript": { "type": "string" }
+  }
+}

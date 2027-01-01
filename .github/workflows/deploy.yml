@@ -1,0 +1,33 @@
+name: adjnite-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy (skeleton)
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deployment gate
+        run: |
+          echo "adjnite deploy skeleton"
+          echo "Environment: ${{ inputs.environment }}"
+          echo "No production host is configured yet. See docs/adr/0001-deployment-host.md and docs/PLACEHOLDERS.md."
+          echo "This workflow becomes active after Phase 3/4 infrastructure decisions and secrets are configured."
+      - name: Fail until host is configured
+        run: |
+          echo "Intentionally failing: deployment target not configured (safe default)."
+          exit 1

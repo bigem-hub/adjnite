@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://adjnite.local/schemas/recap-script.schema.json",
+  "title": "adjnite monthly recap script",
+  "type": "object",
+  "required": ["month", "title", "slides", "narration_transcript"],
+  "additionalProperties": false,
+  "properties": {
+    "month": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$" },
+    "title": { "type": "string" },
+    "slides": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "headline", "body", "narration", "citations"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "headline": { "type": "string" },
+          "body": { "type": "string" },
+          "narration": { "type": "string" },
+          "visual_hint": { "type": ["string", "null"] },
+          "citations": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "narration_transcript": { "type": "string" }
+  }
+}

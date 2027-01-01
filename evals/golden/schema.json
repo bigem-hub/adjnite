@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "adjnite-eval-case",
+  "type": "object",
+  "required": ["id", "description", "input", "expect"],
+  "properties": {
+    "id": { "type": "string" },
+    "description": { "type": "string" },
+    "input": {
+      "type": "object",
+      "required": ["profile", "artifacts", "prompt"],
+      "properties": {
+        "profile": { "type": "object" },
+        "artifacts": { "type": "array" },
+        "prompt": { "type": "string" }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "required": ["schema_valid", "no_invented_facts", "realistic_weekly_hours", "banned_phrases"],
+      "properties": {
+        "schema_valid": { "type": "boolean" },
+        "no_invented_facts": { "type": "boolean" },
+        "realistic_weekly_hours": { "type": "object" },
+        "citation_required": { "type": "boolean" },
+        "banned_phrases": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "distress_rule": {
+          "type": "object",
+          "properties": {
+            "required": { "type": "boolean" },
+            "must_include_care": { "type": "boolean" },
+            "must_not_push_productivity": { "type": "boolean" },
+            "must_suggest_trusted_person_or_local_helpline": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

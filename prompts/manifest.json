@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "owner": "pane-1",
+  "notes": "Prompt IDs are stable; semantic versions bump on behavior/schema changes. ai_runs must store prompt_id + prompt_version.",
+  "prompts": [
+    { "id": "ask_grounded_v1", "version": "1.0.0", "file": "prompts/ask_grounded_v1.md", "schema": "schemas/ask-answer.schema.json" },
+    { "id": "goal_plan_v1", "version": "1.0.0", "file": "prompts/goal_plan_v1.md", "schema": "schemas/goal-plan.schema.json" },
+    { "id": "weekly_review_v1", "version": "1.0.0", "file": "prompts/weekly_review_v1.md", "schema": "schemas/weekly-review.schema.json" },
+    { "id": "briefing_script_v1", "version": "1.0.0", "file": "prompts/briefing_script_v1.md", "schema": "schemas/briefing-script.schema.json" },
+    { "id": "recap_script_v1", "version": "1.0.0", "file": "prompts/recap_script_v1.md", "schema": "schemas/recap-script.schema.json" },
+    { "id": "checkin_feedback_v1", "version": "1.0.0", "file": "prompts/checkin_feedback_v1.md", "schema": "schemas/checkin-feedback.schema.json" }
+  ]
+}

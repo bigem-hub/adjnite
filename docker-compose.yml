@@ -1,0 +1,172 @@
+name: adjnite
+
+services:
+  adjnite-postgres:
+    image: pgvector/pgvector:pg16
+    container_name: adjnite-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${ADJNITE_POSTGRES_DB:-adjnite}
+      POSTGRES_USER: ${ADJNITE_POSTGRES_USER:-adjnite}
+      POSTGRES_PASSWORD: ${ADJNITE_POSTGRES_PASSWORD:-replace-with-local-dev-password}
+    ports:
+      - "${ADJNITE_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - adjnite-postgres-data:/var/lib/postgresql/data
+      - ./infra/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ADJNITE_POSTGRES_USER:-adjnite} -d ${ADJNITE_POSTGRES_DB:-adjnite}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - adjnite-network
+
+  adjnite-redis:
+    image: redis:7-alpine
+    container_name: adjnite-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${ADJNITE_REDIS_PORT:-6379}:6379"
+    volumes:
+      - adjnite-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - adjnite-network
+
+  adjnite-minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    container_name: adjnite-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${ADJNITE_MINIO_ROOT_USER:-adjnite-minio}
+      MINIO_ROOT_PASSWORD: ${ADJNITE_MINIO_ROOT_PASSWORD:-replace-with-local-minio-password}
+    ports:
+      - "9000:9000"
+      - "${ADJNITE_MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - adjnite-minio-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - adjnite-network
+
+  # MinIO bucket creation handled by `make dev` / scripts/dev.ps1 after startup.
+  # (avoids minio/mc image tag drift; bucket is also created lazily by API in dev.)
+  adjnite-api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+      target: dev
+    container_name: adjnite-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ADJNITE_ENV: ${ADJNITE_ENV:-local}
+      ADJNITE_API_PORT: ${ADJNITE_API_PORT:-4000}
+      ADJNITE_DATABASE_URL: ${ADJNITE_DATABASE_URL:-postgres://adjnite:replace-with-local-dev-password@adjnite-postgres:5432/adjnite}
+      ADJNITE_REDIS_URL: ${ADJNITE_REDIS_URL:-redis://adjnite-redis:6379/0}
+      ADJNITE_MINIO_ENDPOINT: ${ADJNITE_MINIO_ENDPOINT:-http://adjnite-minio:9000}
+    ports:
+      - "${ADJNITE_API_PORT:-4000}:4000"
+    volumes:
+      - ./services/api:/app/services/api
+      - ./crates:/app/crates
+      - ./schemas:/app/schemas
+      - ./prompts:/app/prompts
+    depends_on:
+      adjnite-postgres:
+        condition: service_healthy
+      adjnite-redis:
+        condition: service_healthy
+      adjnite-minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - adjnite-network
+    profiles:
+      - app
+
+  adjnite-worker:
+    build:
+      context: .
+      dockerfile: infra/docker/worker.Dockerfile
+      target: dev
+    container_name: adjnite-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ADJNITE_ENV: ${ADJNITE_ENV:-local}
+      ADJNITE_DATABASE_URL: ${ADJNITE_DATABASE_URL:-postgres://adjnite:replace-with-local-dev-password@adjnite-postgres:5432/adjnite}
+      ADJNITE_REDIS_URL: ${ADJNITE_REDIS_URL:-redis://adjnite-redis:6379/0}
+      ADJNITE_MINIO_ENDPOINT: ${ADJNITE_MINIO_ENDPOINT:-http://adjnite-minio:9000}
+    volumes:
+      - ./services/worker:/app/services/worker
+      - ./crates:/app/crates
+      - ./schemas:/app/schemas
+      - ./prompts:/app/prompts
+    depends_on:
+      adjnite-postgres:
+        condition: service_healthy
+      adjnite-redis:
+        condition: service_healthy
+      adjnite-minio:
+        condition: service_healthy
+    networks:
+      - adjnite-network
+    profiles:
+      - app
+
+  adjnite-web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      target: dev
+    container_name: adjnite-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ADJNITE_WEB_PORT: ${ADJNITE_WEB_PORT:-3000}
+      ADJNITE_WEB_PUBLIC_API_URL: ${ADJNITE_WEB_PUBLIC_API_URL:-http://localhost:4000}
+    ports:
+      - "${ADJNITE_WEB_PORT:-3000}:3000"
+    volumes:
+      - ./apps/web:/app/apps/web
+      - ./packages:/app/packages
+      - ./schemas:/app/schemas
+    depends_on:
+      - adjnite-api
+    networks:
+      - adjnite-network
+    profiles:
+      - app
+
+volumes:
+  adjnite-postgres-data:
+    name: adjnite-postgres-data
+  adjnite-redis-data:
+    name: adjnite-redis-data
+  adjnite-minio-data:
+    name: adjnite-minio-data
+
+networks:
+  adjnite-network:
+    name: adjnite-network
+    driver: bridge

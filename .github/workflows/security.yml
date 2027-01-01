@@ -1,0 +1,82 @@
+name: adjnite-security
+
+on:
+  push:
+    branches: [main, "pane/**"]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  cargo-audit:
+    name: cargo audit (when Rust workspace exists)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Rust workspace
+        id: detect
+        run: |
+          if [ -f Cargo.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.detect.outputs.present == 'true'
+      - name: Install cargo-audit
+        if: steps.detect.outputs.present == 'true'
+        run: cargo install cargo-audit --locked
+      - name: Run cargo-audit
+        if: steps.detect.outputs.present == 'true'
+        run: cargo audit
+      - name: Skip
+        if: steps.detect.outputs.present != 'true'
+        run: echo "No Cargo.toml yet; cargo-audit will activate with Rust workspace."
+
+  cargo-deny:
+    name: cargo deny (when Rust workspace exists)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Rust workspace
+        id: detect
+        run: |
+          if [ -f Cargo.toml ] && [ -f deny.toml ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Run cargo-deny
+        if: steps.detect.outputs.present == 'true'
+        uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Skip
+        if: steps.detect.outputs.present != 'true'
+        run: echo "No Cargo.toml/deny.toml yet; cargo-deny will activate when Pane 3 adds them."
+
+  npm-audit:
+    name: npm audit (when web app exists)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect web app
+        id: detect
+        run: |
+          if [ -f apps/web/package-lock.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 22
+      - name: npm audit
+        if: steps.detect.outputs.present == 'true'
+        working-directory: apps/web
+        run: npm audit --audit-level=high
+      - name: Skip
+        if: steps.detect.outputs.present != 'true'
+        run: echo "No apps/web/package-lock.json yet; npm audit will activate when Pane 2 adds it."
