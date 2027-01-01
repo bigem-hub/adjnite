@@ -36,5 +36,7 @@ Release APK (unsigned unless signing is configured):
 
 - Debug (installable): `app/build/outputs/apk/debug/app-debug.apk`
 - Release (unsigned): `app/build/outputs/apk/release/app-release-unsigned.apk`
+- Release (signed, local dev keystore): `app/build/outputs/apk/release/app-release-signed.apk`
 
 Build used (Windows): JDK 17 + Android SDK at `C:\Users\bigem\AppData\Local\Android\Sdk`.
+Signing (local dev): generated a temporary local keystore and signed with Android build-tools `apksigner` (for local install/testing only; use a real release keystore for Play).

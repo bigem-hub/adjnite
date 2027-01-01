@@ -44,3 +44,5 @@
 
 ## pane 4 (quality + devops)
 (no update from pane 1)
+
+- Local Docker infra: `adjnite-postgres` + `adjnite-redis` running/healthy; migration `0001_init.sql` applied. MinIO image pull was blocked by registry access in this environment (no MinIO container started).

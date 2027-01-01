@@ -10,8 +10,8 @@ fn test_config() -> Config {
     Config {
         env: "test".into(),
         http_addr: "127.0.0.1:8080".into(),
-        database_url: "postgres://test".into(),
-        redis_url: "redis://test".into(),
+        database_url: std::env::var("ADJNITE_DATABASE_URL").unwrap_or_else(|_| "postgres://adjnite:replace-with-local-dev-password@127.0.0.1:5432/adjnite".into()),
+        redis_url: std::env::var("ADJNITE_REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379/0".into()),
         groq_api_key: "test-key".into(),
         groq_base_url: "https://api.groq.com/openai/v1".into(),
         groq_chat_model: "openai/gpt-oss-120b".into(),
