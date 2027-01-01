@@ -1,3 +1,23 @@
+
+
+## single-agent (all roles) ? 2027-01-01 (Step 0 + Task 1)
+**Phase:** Step 0 context rebuilt; Task 1 (storage abstraction) done
+
+**Step 0 (verified)**
+- Read: `docs/ARCHITECTURE.md`, `openapi.yaml`, `docs/DESIGN.md`, `docs/adr/*`, `docs/team/STATUS.md`, repo tree.
+- Tests (WSL, `$HOME/.cargo/bin`): `adjnite-core` PASS (14 tests, 3 bins); `adjnite-ai-gateway` PASS (3); `adjnite-api` PASS (2 unit + 2 integration contract smoke; uses real local Postgres/Redis); `adjnite-worker` `cargo check` PASS.
+- Web: `apps/web npm run lint` PASS. No `npm test` script.
+- `make dev` FAILS on this machine: `scripts/validate-config.sh` uses `sh .env` which breaks (`.env: not found`) and expects `ADJNITE_MINIO_*`/`ADJNITE_AUTH_SECRET` names not present in `.env`/`.env.example` (actual names are `ADJNITE_S3_*`); MinIO image pull denied (`minio/minio` access denied). Postgres+Redis already healthy.
+- Created `docs/TASKS.md` (numbered queue, memory file).
+
+**Task 1 done (A. Storage)**
+- Added `crates/adjnite-storage` crate: `ObjectStorage` trait + `FsStorage` (local fs, dev fallback) + `S3Storage` (S3-compatible/MinIO via `object_store`) + config (`ADJNITE_STORAGE_BACKEND=fs|s3`, fs root, S3 endpoint/bucket/creds/path-style).
+- Same contract test suite runs against fs backend; S3 contract test is gated (`ADJNITE_TEST_S3=1` + S3 env) so it runs when MinIO/S3 is available.
+- Verify: `cargo test --manifest-path crates/adjnite-storage/Cargo.toml` => 6 passed, 0 failed.
+
+**Handoff (next: Task 2, infra/compose)**
+- Storage abstraction exists but is not wired into API/worker yet (wire when upload/media jobs land). Next task fixes `make dev`/compose/profile/README WSL setup and unblocks the no-s3 local path.
+
 ﻿# adjnite team status
 
 ## pane 1 (backend + ai) — 2026-05-13
