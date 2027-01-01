@@ -5,6 +5,8 @@ use tower_http::{
     trace::TraceLayer,
 };
 
+use adjnite_jobs::JobQueue;
+
 use crate::{config::Config, routes};
 
 #[derive(Clone)]
@@ -13,6 +15,7 @@ pub struct AppState {
     pub groq: adjnite_ai_gateway::GroqGateway,
     pub db: Option<sqlx::PgPool>,
     pub redis: Option<redis::Client>,
+    pub jobs: Option<JobQueue>,
 }
 
 pub async fn build_router(config: Config) -> anyhow::Result<Router> {
@@ -40,21 +43,19 @@ pub async fn build_router(config: Config) -> anyhow::Result<Router> {
     };
 
     let redis = match redis::Client::open(config.redis_url.clone()) {
-        Ok(client) => {
-            match client.get_multiplexed_async_connection().await {
-                Ok(mut conn) => {
-                    let pong: Result<String, _> = redis::cmd("PING").query_async(&mut conn).await;
-                    if let Err(e) = pong {
-                        tracing::warn!(error = %e, "redis ping failed (continuing)");
-                    }
-                    Some(client)
+        Ok(client) => match client.get_multiplexed_async_connection().await {
+            Ok(mut conn) => {
+                let pong: Result<String, _> = redis::cmd("PING").query_async(&mut conn).await;
+                if let Err(e) = pong {
+                    tracing::warn!(error = %e, "redis ping failed (continuing)");
                 }
-                Err(e) => {
-                    tracing::warn!(error = %e, "redis not connected (continuing in degraded mode)");
-                    None
-                }
+                Some(client)
             }
-        }
+            Err(e) => {
+                tracing::warn!(error = %e, "redis not connected (continuing in degraded mode)");
+                None
+            }
+        },
         Err(e) => {
             tracing::warn!(error = %e, "invalid redis url (continuing in degraded mode)");
             None
@@ -66,7 +67,14 @@ pub async fn build_router(config: Config) -> anyhow::Result<Router> {
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let state = AppState { config, groq, db, redis };
+    let jobs = db.as_ref().map(|p| JobQueue::new(p.clone()));
+    let state = AppState {
+        config,
+        groq,
+        db,
+        redis,
+        jobs,
+    };
     Ok(routes::router(state)
         .layer(TraceLayer::new_for_http())
         .layer(cors))

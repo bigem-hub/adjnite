@@ -20,20 +20,37 @@ name = "adjnite-api"
 version = "0.1.0"
 dependencies = [
  "adjnite-ai-gateway",
+ "adjnite-jobs",
  "anyhow",
  "axum",
  "chrono",
  "dotenvy",
+ "futures-util",
  "redis",
  "serde",
  "serde_json",
  "sqlx",
  "thiserror",
  "tokio",
+ "tokio-stream",
  "tower",
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "adjnite-jobs"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -2143,6 +2160,7 @@ dependencies = [
  "futures-core",
  "pin-project-lite",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]

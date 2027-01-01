@@ -7,6 +7,7 @@ use crate::app::AppState;
 
 pub mod demo;
 pub mod health;
+pub mod jobs;
 pub mod stubs;
 
 pub fn router(state: AppState) -> Router {
@@ -77,9 +78,12 @@ pub fn router(state: AppState) -> Router {
         .route("/meta", get(demo::meta))
         .route("/briefings/weekly", post(stubs::not_implemented))
         .route("/recaps/monthly", post(stubs::not_implemented))
-        // jobs/sync/usage/privacy
-        .route("/jobs/:job_id", get(stubs::not_implemented))
-        .route("/jobs/:job_id/events", get(stubs::not_implemented))
+        // jobs
+        .route("/jobs", get(jobs::list_dead_jobs).post(jobs::enqueue_job))
+        .route("/jobs/:job_id", get(jobs::get_job))
+        .route("/jobs/:job_id/events", get(jobs::job_events))
+        .route("/jobs/:job_id/requeue", post(jobs::requeue_dead_job))
+        // sync/usage/privacy
         .route("/sync/pull", get(stubs::not_implemented))
         .route("/sync/push", post(stubs::not_implemented))
         .route("/usage", get(stubs::not_implemented))

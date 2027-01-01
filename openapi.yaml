@@ -606,6 +606,41 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/JobAccepted' }
 
+  /jobs:
+    get:
+      tags: [jobs]
+      summary: List dead jobs (admin/dev seam; replaced by real admin auth in Task 4)
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Job' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [jobs]
+      summary: Enqueue a job (admin/dev seam; replaced by real auth in Task 4)
+      description: >
+        Temporary enqueue endpoint for worker verification. Real product flows enqueue jobs
+        transactionally inside domain handlers. Authorization: X-Adjnite-User-Id (owner) or
+        local/admin token seam until Task 4.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobEnqueueRequest' }
+      responses:
+        '202':
+          description: accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /jobs/{job_id}:
     get:
       tags: [jobs]
@@ -618,6 +653,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Job' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /jobs/{job_id}/requeue:
+    post:
+      tags: [jobs]
+      summary: Requeue a dead job (admin/dev seam)
+      parameters:
+        - { name: job_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Job' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /jobs/{job_id}/events:
     get:
       tags: [jobs]
@@ -626,20 +678,22 @@ paths:
         - { name: job_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200':
-          description: SSE stream
+          description: SSE stream (polling-backed; 1s interval)
           content:
             text/event-stream:
               schema:
                 type: string
                 description: |
                   Server-Sent Events. Each event is `event: <name>` + `data: <json>`.
+                  Current implementation (Task 3): polling-backed stream; emits on status/attempt change and on terminal state.
                   Events:
-                    - status: {"job_id","type","status","progress":0-100,"updated_at"} (first + on transitions)
-                    - progress: {"job_id","progress":0-100,"message"?} (optional)
-                    - result: {"job_id","status":"succeeded","result":<object>} (terminal success)
-                    - error: RFC9457 Problem JSON (terminal failure)
-                    - done: {} (terminal)
-                  `status` values: queued|running|succeeded|failed|dead_letter.
+                    - job.status: {"id","status","attempts","max_attempts","last_error","updated_at"}
+                    - error: {"error":"job_not_found"} (if job disappears)
+                  `status` values: queued|running|succeeded|failed|dead|dead_letter|cancelled.
+                  Stream closes after terminal status (succeeded/dead/dead_letter/cancelled).
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /sync/pull:
     get:
@@ -782,6 +836,17 @@ components:
       headers:
         Retry-After:
           schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+    Forbidden:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: Service unavailable
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1100,13 +1165,26 @@ components:
         status: { type: string }
     Job:
       type: object
+      required: [id, type, status, attempts, max_attempts, run_at, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string }
-        status: { type: string }
-        progress: { type: integer, minimum: 0, maximum: 100 }
-        result: { type: object, additionalProperties: true, nullable: true }
-        error: { $ref: '#/components/schemas/Problem' }
+        type: { type: string, description: "Job handler type (e.g. echo, sleep, fail_n_times)." }
+        status: { type: string, enum: [queued, running, succeeded, failed, dead, dead_letter, cancelled] }
+        attempts: { type: integer, minimum: 0 }
+        max_attempts: { type: integer, minimum: 1 }
+        run_at: { type: string, format: date-time }
+        locked_until: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    JobEnqueueRequest:
+      type: object
+      required: [job_type, payload]
+      properties:
+        job_type: { type: string, description: "Registered handler type (e.g. echo, sleep, fail_n_times)." }
+        payload: { type: object, additionalProperties: true }
+        idempotency_key: { type: string, nullable: true }
+        max_attempts: { type: integer, minimum: 1, default: 5 }
     Task:
       type: object
       properties:

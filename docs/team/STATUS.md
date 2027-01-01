@@ -1,4 +1,4 @@
-
+﻿
 
 ## single-agent (all roles) ? 2027-01-01 (Step 0 + Task 1)
 **Phase:** Step 0 context rebuilt; Task 1 (storage abstraction) done
@@ -22,54 +22,13 @@
 - `.env.example` + `README.md`: documented storage backend default (fs) and WSL setup (Rust/Android SDK/NDK).
 - Verify: `make validate-config` => `adjnite config: ok (.env, env=local, storage=fs)` (warns only about missing AUTH_SECRET in local). `make dev` => success (exit 0), picked fs/no-s3 path; postgres+redis running/healthy. `docker compose config --services` shows postgres/redis by default; `--profile s3` adds minio+init.
 
-**Handoff (next: Task 3, worker/B area)**
-- Storage abstraction + no-s3 local dev path are in place (MinIO optional via `s3` profile). API/worker not yet using storage crate. Next task: ADR (Redis streams vs Postgres SKIP LOCKED) + durable worker queue (retries/backoff/dead-letter/idempotency/visibility timeout/graceful shutdown/job status over SSE) with tests. 3-line note: switching to B. Worker next; no API contract change yet; keep worker/API behavior compatible with existing /ready and demo endpoints.
+**Task 3 done (B. Worker, durable jobs)**
+- ADR: `docs/adr/0008-job-queue-postgres-skip-locked.md` (Postgres `FOR UPDATE SKIP LOCKED` chosen over Redis streams; includes transactional-enqueue/durability/ops/retry/DLQ/observability/scale comparison + move-to-Redis-streams conditions). `docs/adr/README.md` updated.
+- Schema: `migrations/0002_jobs.sql` + `migrations/down/0002_jobs.down.sql` (jobs table: id UUIDv7, type, payload jsonb, status queued/running/succeeded/failed/dead(+dead_letter compat), attempts/max_attempts, run_at, locked_until/locked_by, idempotency_key unique per type, owner_user_id, last_error, timestamps; claim/reclaim/status indexes; updated_at trigger). Applied to local Postgres.
+- Code: new `crates/adjnite-jobs` shared module (enqueue/idempotent enqueue_tx, SKIP LOCKED batch claim, visibility-timeout reclaim, exponential backoff+jitter, dead-letter after max_attempts, list/requeue dead, heartbeat lock extension, graceful shutdown, queue metrics; handlers `echo`/`fail_n_times`/`sleep`). `services/worker` now real queue worker (poll/claim/dispatch, SIGTERM/Ctrl-C graceful drain, structured logs/metrics). `services/api` exposes temporary admin/dev-seam job endpoints + SSE: `POST /v1/jobs` enqueue, `GET /v1/jobs`, `GET /v1/jobs/{id}`, `POST /v1/jobs/{id}/requeue`, `GET /v1/jobs/{id}/events` (polling SSE, authz via owner header/admin token seam, terminal close). `openapi.yaml` updated.
+- Verify (WSL, real local Postgres): `cargo test --manifest-path crates/adjnite-jobs/Cargo.toml -- --test-threads=1` => 7 passed (idempotent enqueue, two workers no double-run, crash recovery via lock expiry, backoff bounds, dead-letter after max attempts, requeue dead, graceful shutdown stops claiming/in-flight completes). `cargo test --manifest-path services/api/Cargo.toml` => 2 unit + 4 integration passed (incl. jobs enqueue/get/SSE + authz). `cargo check --manifest-path services/worker/Cargo.toml` PASS. `cargo fmt --manifest-path crates/adjnite-jobs/Cargo.toml -- --check` + worker/api fmt PASS.
 
-﻿# adjnite team status
-
-## pane 1 (backend + ai) — 2026-05-13
-**Phase:** Phase 0 contracts aligned; Phase 1 scaffold in place (compile/test blocked by local toolchain)
-
-**Done**
-- Loaded relevant installed skills: `api-design`, `postgres-patterns`, `rust-patterns`, `security-review`, `database-migrations`, `architecture-decision-records` (logged in `docs/SKILLS.md`).
-- Verified Groq model IDs/endpoints from official Groq docs via direct fetch (models/STT/TTS pages). No guessed model names.
-- Published Phase 0 contracts (owned):
-  - `docs/ARCHITECTURE.md` (modular monolith + worker, Mermaid diagrams, sync contract, Groq config)
-  - `docs/adr/README.md`, `docs/adr/0002-modular-monolith.md`, `docs/adr/0003-groq-gateway.md`, `docs/adr/0004-data-encryption-and-retrieval.md`
-  - `migrations/0001_init.sql` (+ `migrations/down/0001_init.down.sql`, `migrations/README.md`)
-  - `openapi.yaml` (`/v1`, problem+json, idempotency, ETags, SSE, sync/export/delete/usage)
-  - `schemas/*.json` (goal plan, ask answer, weekly review, briefing script, recap script, check-in feedback)
-  - `prompts/manifest.json` + versioned prompt templates
-  - `.env.example` (placeholders only)
-  - `docs/SECURITY_BACKEND.md` (+ pane-1 section added to shared `docs/SECURITY.md`)
-- Rust implementation scaffolding (owned):
-  - `crates/adjnite-ai-gateway` — real Groq-only boundary: config fail-fast missing key, structured JSON chat (schema response_format + 1 repair retry + backoff), STT (`/audio/transcriptions`), TTS (`/audio/speech`), typed request/response models, no key logging. Unit test: banned-phrase guard.
-  - `services/api` — Axum app: config loads `.env`, startup validates `GROQ_API_KEY`, `/health` + `/ready` handlers, all `/v1` contract routes registered and returning RFC9457 `application/problem+json` `501` stubs; problem mapper; domain/repo/ai/middleware module skeletons for Phase 1. Contract smoke tests added (`services/api/tests/contract_smoke.rs`).
-  - `services/worker` — worker skeleton + job module stubs (ingestion/briefing/export).
-- Fixed JSON BOM in `schemas/*.json` and `prompts/manifest.json` (now parse as valid JSON).
-
-**In progress**
-- Awaiting Pane 3 sync payload confirmation and Pane 2 SSE event confirmation (see `docs/team/REQUESTS.md`).
-
-**Blocked (environment)**
-- `cargo check/test` could not complete: local toolchain defaults to `stable-x86_64-pc-windows-gnu` but MinGW linker is broken (`ld.exe cannot find -lgcc_eh`, gcc-16.1.0); MSVC target exists but `link.exe` is not installed. `rustc/cargo` are installed (`C:\Users\bigem\.cargo\bin\cargo.exe`). Code was `cargo fmt`'d.
-
-**Next (Phase 1/2)**
-- DB pool + migrations runner, auth (email/Google/passkeys), real handlers, OpenAPI/code alignment, idempotency/ETag middleware.
-- Sync push/pull DB logic after Pane 3 confirmation; ingestion/retrieval/AI gateway end-to-end + eval hooks for Pane 4.
-
-**How to verify**
-- Read contracts: `docs/ARCHITECTURE.md`, `openapi.yaml`, `migrations/0001_init.sql`, `schemas/*.json`, `prompts/manifest.json`.
-- Secret check: `rg -n "GROQ_API_KEY=replace-with-groq-api-key|gsk_" .env.example docs crates services schemas prompts migrations openapi.yaml` (should only show placeholder).
-- Compile/tests (healthy Rust toolchain): `cargo fmt --manifest-path services/api/Cargo.toml --check && cargo test --manifest-path crates/adjnite-ai-gateway/Cargo.toml && cargo test --manifest-path services/api/Cargo.toml`.
-
-## pane 2 (web + design)
-(no update from pane 1)
-
-## pane 3 (rust core + android)
-(no update from pane 1)
-
-## pane 4 (quality + devops)
-(no update from pane 1)
-
-- Local Docker infra: `adjnite-postgres` + `adjnite-redis` running/healthy; migration `0001_init.sql` applied. MinIO image pull was blocked by registry access in this environment (no MinIO container started).
+**Handoff (next: Task 4, auth/C area) — STOP at B->C boundary**
+- Durable job queue is in place (Postgres SKIP LOCKED) with real-DB tests + SSE job status; worker/API share `adjnite-jobs`. Job endpoints are an explicit temporary auth seam (owner/admin-token/local) and must be replaced by real auth in Task 4.
+- Next: Task 4 auth (email + Google + passkeys, rotating refresh tokens, device list), integration tests on real Postgres, update OpenAPI. Do not start Task 4 work in this turn beyond this handoff.
+- 3-line handoff: switching to C. Backend/Auth next; queue/worker/SSE contract is done and tested; job auth is temporary seam only (Task 4 replaces it).

@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "adjnite-worker"
 version = "0.1.0"
 edition = "2021"
@@ -6,8 +6,15 @@ license = "UNLICENSED"
 publish = false
 
 [dependencies]
+adjnite-jobs = { path = "../../crates/adjnite-jobs" }
 anyhow = "1"
 dotenvy = "0.15"
+serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio-rustls", "postgres", "uuid", "chrono", "json", "macros"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+uuid = { version = "1", features = ["v4", "v7"] }
+
+[dev-dependencies]
+chrono = { version = "0.4", features = ["serde"] }
