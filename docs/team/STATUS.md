@@ -15,8 +15,15 @@
 - Same contract test suite runs against fs backend; S3 contract test is gated (`ADJNITE_TEST_S3=1` + S3 env) so it runs when MinIO/S3 is available.
 - Verify: `cargo test --manifest-path crates/adjnite-storage/Cargo.toml` => 6 passed, 0 failed.
 
-**Handoff (next: Task 2, infra/compose)**
-- Storage abstraction exists but is not wired into API/worker yet (wire when upload/media jobs land). Next task fixes `make dev`/compose/profile/README WSL setup and unblocks the no-s3 local path.
+**Task 2 done (A. Storage/infra)**
+- `docker-compose.yml`: MinIO uses `quay.io/minio/minio` behind `s3` profile + `adjnite-minio-init`; default path is no-s3 (postgres+redis only). API/worker no longer depend on MinIO; storage env/volume wired (`ADJNITE_STORAGE_BACKEND`, `ADJNITE_STORAGE_FS_ROOT`).
+- `scripts/validate-config.sh`: fixed `sh` sourcing (`. "./$ENV_FILE"`), accepts `fs` (default) vs `s3` requirements, accepts `ADJNITE_S3_*` or legacy `ADJNITE_MINIO_*`, warns (not fails) on missing `ADJNITE_AUTH_SECRET` in local. `validate-config.ps1` updated to match.
+- `Makefile`: `make dev` picks working path (fs => postgres+redis; s3 => +minio profile); added `dev-s3`; `docker.exe` fallback for WSL; no-recreate fallback.
+- `.env.example` + `README.md`: documented storage backend default (fs) and WSL setup (Rust/Android SDK/NDK).
+- Verify: `make validate-config` => `adjnite config: ok (.env, env=local, storage=fs)` (warns only about missing AUTH_SECRET in local). `make dev` => success (exit 0), picked fs/no-s3 path; postgres+redis running/healthy. `docker compose config --services` shows postgres/redis by default; `--profile s3` adds minio+init.
+
+**Handoff (next: Task 3, worker/B area)**
+- Storage abstraction + no-s3 local dev path are in place (MinIO optional via `s3` profile). API/worker not yet using storage crate. Next task: ADR (Redis streams vs Postgres SKIP LOCKED) + durable worker queue (retries/backoff/dead-letter/idempotency/visibility timeout/graceful shutdown/job status over SSE) with tests. 3-line note: switching to B. Worker next; no API contract change yet; keep worker/API behavior compatible with existing /ready and demo endpoints.
 
 ﻿# adjnite team status
 

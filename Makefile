@@ -1,11 +1,13 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
-COMPOSE := docker compose
+# Prefer Docker Desktop CLI from WSL when present (handles WSL-without-integration case), else native docker.
+DOCKER_BIN := $(shell if command -v docker.exe >/dev/null 2>&1; then echo docker.exe; elif command -v docker >/dev/null 2>&1; then echo docker; else echo docker; fi)
+COMPOSE := $(DOCKER_BIN) compose
 ENV_FILE := .env
 ENV_EXAMPLE := .env.example
 
-.PHONY: help setup dev dev-app down stop logs ps clean reset validate-config lint test ci
+.PHONY: help setup dev dev-s3 dev-app down stop logs ps clean reset validate-config lint test ci
 
 help: ## Show available commands
 	@echo "adjnite commands"
@@ -19,37 +21,51 @@ setup: ## Create .env from template and validate config
 validate-config: ## Validate required adjnite environment configuration
 	@$(SHELL) ./scripts/validate-config.sh
 
-dev: setup ## Start local infra (postgres, redis, minio) - one command setup
-	$(COMPOSE) up -d --build adjnite-postgres adjnite-redis adjnite-minio
+dev: setup ## Start local infra (postgres, redis; +minio when ADJNITE_STORAGE_BACKEND=s3)
+	@backend=$${ADJNITE_STORAGE_BACKEND:-fs}; \
+	if [ "$$backend" = "s3" ] || [ "$$backend" = "minio" ]; then \
+		echo "adjnite dev: storage=$$backend -> starting postgres, redis, minio (s3 profile)"; \
+		$(COMPOSE) --profile s3 up -d adjnite-postgres adjnite-redis adjnite-minio adjnite-minio-init; \
+	else \
+		echo "adjnite dev: storage=$$backend -> starting postgres, redis (no-s3; fs storage)"; \
+		$(COMPOSE) up -d adjnite-postgres adjnite-redis || $(COMPOSE) up -d --no-recreate adjnite-postgres adjnite-redis; \
+	fi
 	@echo ""
 	@echo "adjnite local infra is starting."
 	@echo "  postgres: localhost:$${ADJNITE_POSTGRES_PORT:-5432} (db: adjnite)"
 	@echo "  redis:    localhost:$${ADJNITE_REDIS_PORT:-6379}"
-	@echo "  minio:    http://localhost:9000 (console: http://localhost:$${ADJNITE_MINIO_CONSOLE_PORT:-9001})"
+	@backend=$${ADJNITE_STORAGE_BACKEND:-fs}; \
+	if [ "$$backend" = "s3" ] || [ "$$backend" = "minio" ]; then \
+		echo "  minio:    http://localhost:9000 (console: http://localhost:$${ADJNITE_MINIO_CONSOLE_PORT:-9001})"; \
+	else \
+		echo "  storage:  fs ($${ADJNITE_STORAGE_FS_ROOT:-.adjnite-storage}) (no MinIO)"; \
+		echo "  (optional) run 'make dev-s3' for MinIO/S3-compatible storage"; \
+	fi
 	@echo ""
-	@echo "Create/check the MinIO bucket if needed (first run):"
-	@echo "  docker run --rm --network adjnite-network --entrypoint=/bin/sh minio/mc -c \"mc alias set a http://adjnite-minio:9000 $$ADJNITE_MINIO_ROOT_USER $$ADJNITE_MINIO_ROOT_PASSWORD && mc mb --ignore-existing a/$$ADJNITE_MINIO_BUCKET\""
-	@echo ""
-	@echo "App services (api/worker/web) are placeholders until other panes implement them."
-	@echo "Run 'make dev-app' after Pane 1/2 deliver service code."
+	@echo "App services (api/worker/web) are profile-gated until pane implementations land."
+	@echo "Run 'make dev-app' after service code is ready."
+
+dev-s3: setup ## Start local infra with MinIO (S3 profile)
+	$(COMPOSE) --profile s3 up -d --build adjnite-postgres adjnite-redis adjnite-minio adjnite-minio-init
+	@echo "adjnite local infra started (postgres, redis, minio)."
 
 dev-app: setup ## Start full stack including app/worker/web (requires pane implementations)
 	$(COMPOSE) --profile app up -d --build
 	@echo "adjnite full stack started (app profile)."
 
 down: ## Stop containers (keep data)
-	$(COMPOSE) --profile app down
+	$(COMPOSE) --profile app --profile s3 down
 
 stop: down ## Alias for down
 
 logs: ## Tail compose logs
-	$(COMPOSE) --profile app logs -f --tail=200
+	$(COMPOSE) --profile app --profile s3 logs -f --tail=200
 
 ps: ## Show container status
-	$(COMPOSE) --profile app ps
+	$(COMPOSE) --profile app --profile s3 ps
 
 clean: ## Stop containers and remove volumes (DESTRUCTIVE local reset)
-	$(COMPOSE) --profile app down -v --remove-orphans
+	$(COMPOSE) --profile app --profile s3 down -v --remove-orphans
 	@echo "Removed adjnite containers and volumes."
 
 reset: clean dev ## Destructive reset then fresh local infra
